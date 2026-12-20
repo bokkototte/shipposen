@@ -17,9 +17,6 @@ h1{width:47px;height:47px;font-size:19px}nav{margin:auto;justify-content:center}
 @media(max-width:595px){nav{width:100%;gap:7px}nav button{padding:6px 13px}aside{min-height:0}}
 .trait{display:block;margin:-10px 0 14px;color:#416159}#rivals{font-weight:bold;font-size:14px;color:#265846}
 .row.score{flex-wrap:wrap;gap:5px 10px}.score #status{flex:1 0 auto}.score #turns,.score #match{flex:none;font-variant-numeric:tabular-nums}
-#match{background:#ffdf99;color:#553514;border:2px solid #784821;box-shadow:inset 0 0 0 2px #fff0c2,0 2px #ab7444;padding:2px 8px;font:bold 13px Meiryo,sans-serif;white-space:nowrap}
-#match{border-radius:3px;min-height:36px;padding:4px 8px}
-#match::after{content:' ▾'}#match:hover{background:#ffefbb}
 #results{clear:both;width:100%;border-collapse:collapse;background:#fff8e5;font-size:clamp(12px,3.6vw,15px);font-variant-numeric:tabular-nums}
 #results th,#results td{text-align:center;padding:9px 3px;border-bottom:1px solid #e0ceac}
 #results th:first-child{text-align:left;padding-left:9px}
@@ -63,16 +60,56 @@ body.opening{background:#102433}
 .lesson button{float:none;flex:none;border-radius:5px;border:1px solid #e5c27a;background:#ffdfa5;color:#523725;padding:6px 9px;min-height:36px;font-size:13px}
 .lesson progress{display:block;width:100%;height:4px;appearance:none;border:0;background:#365459}
 .lesson progress::-webkit-progress-bar{background:#365459}.lesson progress::-webkit-progress-value{background:#ffbf57}
+
+.readout{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#opts:empty{display:none}
+#recordTabs,#audioPanel{clear:both;padding:12px 0}
+#recordTabs button,#audioPanel button{float:none}
+#recordTabs [aria-pressed=true]{background:#154b43;color:#fff6cd}
+#recordTabs button{min-height:44px}
+#modal #audioPanel label{margin:0}
+#modal #bgSounds{margin-top:6px}
+#modal #start{float:none}
+#opts button,aside .row button,header nav button{min-height:46px}
+#opts button{font-size:15px;padding:6px 8px}
+#opts small{font-size:12px}
+#opts button.chosen{padding:5px 7px}
+#opts button span{min-width:0}
+header nav{margin-left:auto}
+@media(max-width:820px){
+ header{padding:4px 8px;flex-wrap:nowrap;gap:12px}
+ header nav{flex:1;width:auto;margin:0;gap:6px}
+ header nav button{flex:1;padding:4px 0;font-size:15px}
+ main{padding:0;gap:0}
+ #boardWrap,#game{width:100%;max-width:none;margin:0}
+ #game{height:auto;border-radius:0;box-shadow:none}
+ aside{width:100%;padding:6px 7px max(7px,env(safe-area-inset-bottom));gap:6px}
+ #opts{gap:5px}
+ #opts button,#opts button.chosen{min-height:49px;padding:3px 5px}
+ #opts button.chosen{padding:2px 4px}
+ aside .row button{font-size:15px;padding:4px}
+ #toTitle{min-height:40px}
+ #opts:has(button:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}
+ #opts:has(button:nth-child(5)) button{font-size:13px;gap:3px;padding:3px}
+ #opts:has(button:nth-child(5)) b.dir{min-width:22px;line-height:25px;font-size:18px}
+ #opts:has(button:nth-child(5)) small{font-size:11px}
+ #modal{padding:16px}
+}
+@media(max-width:820px) and (max-height:700px){
+ header nav button,aside .row button{min-height:42px;font-size:14px}
+ #opts button,#opts button.chosen{min-height:44px;font-size:13px}
+ aside{gap:4px;padding-block:4px}
+}
 </style>
-<header><h1 aria-label="しっぽ戦"><i>し</i><i>っ</i><i>ぽ</i><i>戦</i></h1><span class="goaltext">木の実の山を２つおさえたら勝ち！</span><nav><button id="mode" class="mode">▶ 対戦を見る</button><button id="settings">設定</button><button id="help">遊び方</button></nav></header>
+<header><h1 aria-label="しっぽ戦"><i>し</i><i>っ</i><i>ぽ</i><i>戦</i></h1><nav><button id="help">遊び方</button><button id="settings">設定</button><button id="match" aria-haspopup="dialog">戦績</button></nav></header>
 <main><div id="boardWrap"><canvas id="game" tabindex="0" width="512" height="532" aria-label="張り出しの盤"></canvas><button id="toTitle">タイトル<br>に戻る</button></div><aside>
-<div class="row score"><h2 id="status"></h2><button id="match" aria-haspopup="dialog" title="COM対戦の戦績を見る"></button><small id="turns"></small></div><div id="rivals"></div><div id="hint"></div><div id="opts"></div>
+<div class="readout" aria-live="polite"><span id="status"></span><span id="hint"></span></div><div id="opts"></div>
 <div class="row" id="act"><button id="cancel">選び直す</button><button id="ok" class="go">この手で決定</button></div>
 <div class="row" id="watch"><button id="pause" class="go">一時停止</button><button id="step">１手進む</button><select id="speed" aria-label="再生速度"><option value=".5">0.5倍</option><option value="1" selected>等速</option><option value="1.5">1.5倍</option><option value="2">２倍</option><option value="3">３倍</option></select></div>
-<div class="audioRow" id="sounds"><label for="volume">効果音</label><input id="volume" type="range" min="0" max="100" value="40"><output id="percent" for="volume">40%</output><button id="mute">消音</button></div>
-<div class="audioRow" id="bgSounds"><label for="bgVolume">BGM</label><input id="bgVolume" type="range" min="0" max="100" value="25"><output id="bgPercent">25%</output><button id="bgMute">消音</button></div>
-<div id="recent"></div><div class="row"><button id="undo">待った</button><button id="history">棋譜</button><button id="reset">最初から</button></div></aside></main>
-<dialog id="modal"><button id="close">閉じる</button><h2 id="title"></h2><div id="body"></div></dialog>
+
+<div id="recent" hidden></div><div class="row"><button id="undo">待った</button><button id="reset">最初から</button></div></aside></main>
+<dialog id="modal"><button id="close">閉じる</button><h2 id="title"></h2><section id="audioPanel" hidden><div class="audioRow" id="sounds"><label for="volume">効果音</label><input id="volume" type="range" min="0" max="100" value="40"><output id="percent" for="volume">40%</output><button id="mute">消音</button></div>
+<div class="audioRow" id="bgSounds"><label for="bgVolume">BGM</label><input id="bgVolume" type="range" min="0" max="100" value="25"><output id="bgPercent">25%</output><button id="bgMute">消音</button></div></section><section id="recordTabs" hidden><div class="row"><button id="scores">あなたの戦績</button><button id="history">棋譜を見る</button></div></section><div id="body"></div></dialog>
 <template id="rules"><p>冬が来る。キツネとたぬきが、３つの木の実の山を取り合います。<br><strong>先に２つの木の実の山をおさえたら勝ち！</strong></p>
 <p>しっぽで木の実は食べられません。頭が離れたら木の実を手放します。</p>
 <h3>● コマと動かし方を選ぶ</h3>
@@ -1161,22 +1198,22 @@ function reset(rank=nextLevel(),observe=watch,manual=false,newHuman=human){
  practice.advance(level,watch,human,end,manual);
  human=newHuman;
  level=rank;watch=observe;job++;worker?.terminate();worker=null;think=once=paused=false;stage=anim=end=null;history=[g.initial(first)];notes=[];clear();ending=0;endTime=end?performance.now():null;startTurn();due=performance.now()+450;$('modal').close();update()}
-function dialog(title,body){$('title').textContent=title;$('body').innerHTML=body;$('modal').showModal()}
+function dialog(title,body){
+ $('audioPanel').hidden=title!=='設定';
+ $('recordTabs').hidden=!title.startsWith('戦績');
+ $('modal').scrollTop=0;
+ $('title').textContent=title;$('body').innerHTML=body;$('modal').showModal()}
 function hasSecond(m){return m?.k==='pivot'&&g.followUp(cur(),m).length>0}
 function update(){dirty=true;$('cancel').classList.toggle('key-focus',keysCancel);
  $('ok').innerHTML=hasSecond(preview)?'この手で決定<br><strong>２手目あり</strong>':'この手で決定';
 let s=cur(),c=s.turn,active=!lock();
-$('mode').textContent=watch?'▶ あそぶ':'▶ 対戦を見る';
 $('status').style.color=end?'#1a5046':color[c];
 $('status').textContent=end?(end.winner<0?'引き分け':team[end.winner]+'の勝ち！'):team[c]+(watch?'の番':cpu()?' ・ COM':' ・ あなたの番');
-$('match').textContent='第'+matchNumbers[matchMode()]+'試合';
-$('turns').textContent=notes.length+' 手';
 $('recent').textContent=notes.length?'直前　'+notes.at(-1):'張り出し　／　'+team[first]+'先手　／　'+opponent();
 $('watch').hidden=!watch||!!end;$('pause').textContent=paused?'再開':'一時停止';$('step').disabled=!paused||once;
 $('undo').disabled=!!anim||!!phase||(!stage&&(!notes.length||(!watch&&!history.slice(0,-1).some(a=>a.turn===human))));
 $('hint').textContent=end?(end.winner<0?'同じ一連の動きが３回続きました。':'木の実の山を２つおさえました。'):anim?report(anim.a,anim.m):watch?(paused?'観戦を一時停止中':'COM同士の対局中'):cpu()?'COMが考えています…':stage?'続けてしっぽを振るか、しっぽの「■」を押して振らずに終了します。':idx<0?'動かすコマの頭かしっぽを選んでください。':!opt.length?'このコマは動けません。別の仲間を選んでください。':preview?(preview.k==='hit'?'相手を巣に飛ばします。':'半透明のコマで動きを確認中です。'):'矢印か手のボタンを選ぶと、動きを繰り返し表示します。';
 $('reset').textContent=nextLevel()>level?'次へ！':end?'もう一局':'最初から';
-$('rivals').textContent=watch?opponent():nextLevel()>level?'次の相手は「'+levels[nextLevel()]+'」です。':level===4?(end?.winner===human?'鬼に勝利！ 全レベルクリア':'COM／鬼　最高レベル'):'COM／'+levels[level]+'　勝つと次は「'+levels[level+1]+'」';
 if(inputHint())$('hint').textContent=inputHint();
 $('opts').replaceChildren();
 if(active)opt.forEach((m,j)=>{if(!homesFor&&opt.findIndex(o=>sameArrow(o,m))!==j)return;let b=document.createElement('button');b.className=j===pick?'chosen':'';b.innerHTML='<b class=dir style="background:'+tint(m)+'">'+ (homesFor?'⌂':symbol(m))+'</b><span>'+(homesFor?name(g.homes[m.dest].h)+' の巣':label(m))+'<small>'+(homesFor?'ここへ帰す':m.k==='hit'&&m.choices.length>1?'命中 '+name(m.to)+'・巣を選ぶ':desc(m))+'</small></span>';b.onclick=()=>{keyboard=false;choose(j)};$('opts').append(b)});
@@ -1499,17 +1536,23 @@ $('pause').onclick=()=>{paused=!paused;once=false;update()};
 $('step').onclick=()=>{once=true;due=0;update()};
 $('undo').onclick=()=>{sound.stop();job++;think=false;worker?.terminate();worker=null;clear();if(stage)stage=null;else{do{history.pop();notes.pop()}while(!watch&&history.length>1&&state().turn!==human)}end=null;ending=0;endTime=end?performance.now():null;startTurn();paused=watch;once=false;update()};
 $('close').onclick=()=>$('modal').close();
-$('match').onclick=()=>{
- $('modal').addEventListener('close',()=>canvas.focus({preventScroll:true}),{once:true});
+function recordView(tab,html){
+ dialog('戦績　／　第'+matchNumbers[matchMode()]+'試合',html);
+ for(const id of ['scores','history'])$(id).setAttribute('aria-pressed',id===tab)
+}
+$('match').onclick=()=>showScores();
+$('scores').onclick=()=>showScores();
+function showScores(){
+
  const rows=records.map(row=>row.slice());
  includeResult(rows);
  const total=[0,1,2].map(i=>rows.reduce((sum,row)=>sum+row[i],0));
  const row=(name,counts)=>'<tr><th scope="row">'+name+'</th>'+counts.map(n=>'<td>'+n+'</td>').join('')+'</tr>';
- dialog('あなたの戦績','<table id="results"><thead><tr><th>COMの強さ</th><th>勝ち</th><th>負け</th><th>引き分け</th></tr></thead><tbody>'+
+ recordView('scores','<table id="results"><thead><tr><th>COMの強さ</th><th>勝ち</th><th>負け</th><th>引き分け</th></tr></thead><tbody>'+
    levels.slice(1).map((name,i)=>row(name,rows[i+1])).join('')+
    '</tbody><tfoot>'+row('合計',total)+'</tfoot></table><p class="recordNote">COM対戦で決着した試合と引き分けを集計します。観戦は含みません。ページを再読み込みすると戦績はリセットされます。</p>')
 };
-$('history').onclick=()=>dialog('棋譜',notes.map((n,i)=>'<p>'+(i+1)+'　'+n+'</p>').join('')||'これから対局です。');
+$('history').onclick=()=>recordView('history',notes.map((n,i)=>'<p>'+(i+1)+'　'+n+'</p>').join('')||'これから対局です。');
 $('help').onclick=()=>{
   dialog('遊び方',$('rules').innerHTML);
   $('modal').scrollTop=0;
@@ -1656,11 +1699,10 @@ function showLesson(kind,after,title){
   $('modal').addEventListener('close',()=>{observer.disconnect();cancelAnimationFrame(frameId)},{once:true})
 }
 $('reset').onclick=()=>reset();
-$('mode').onclick=()=>{reset(nextLevel(),!watch)};
 $('settings').onclick=()=>{
 let opts=(id,title,list,k)=>'<label>'+title+'<select id="'+id+'">'+list.map((a,j)=>'<option value="'+j+'" '+(j===k?'selected':'')+'>'+a+'</option>').join('')+'</select></label>';
 const choice=(id,title,lv)=>'<div id="'+id+'Box">'+opts(id,title,levels.slice(1),lv-1)+'<small class="trait" id="'+id+'Tip"></small></div>';
-dialog('対局設定',opts('kind','遊び方',['あそぶ','対戦を見る'],+watch)+'<div id="humanBox">'+opts('side','あなたのコマ',team,human)+'</div>'+opts('first','先手',team,first)+choice('level','対戦するCOM',nextLevel())+choice('red','赤のキツネ',redLevel)+choice('blue','青のたぬき',blueLevel)+'<button class="go" id="start">この設定で最初から</button>');
+dialog('設定',opts('kind','遊び方',['あそぶ','対戦を見る'],+watch)+'<div id="humanBox">'+opts('side','あなたのコマ',team,human)+'</div>'+opts('first','先手',team,first)+choice('level','対戦するCOM',nextLevel())+choice('red','赤のキツネ',redLevel)+choice('blue','青のたぬき',blueLevel)+'<button class="go" id="start">この設定で最初から</button>');
 function showTraits(){
  const both=!!+$('kind').value;
  $('humanBox').hidden=both;
