@@ -1305,6 +1305,8 @@ function rankBadge(i){z.drawImage(badges[i],5,9)}
 function tint(m){return ({hit:'#b82f16',swing:'#98510a',pivot:'#6044a4',turn:'#21549c',jump:'#21549c'})[m.k]||'#00634e'}
 // A highlighted piece is browsable until it is locked by tap or Enter.
 const CYCLE=1210, SHOW_AT=CYCLE-300, COM_LOOK=550, CONFIRM_MS=300;
+const TAP_DELAY=300;
+let tapReadyAt=0;
 let endTime=null,phase=null,focusPiece=-1,keyboard=false,keysCancel=false,homesFor=null,ending=0;
 const frozen=()=>watch&&paused&&!once;
 function resetInput(){
@@ -1344,7 +1346,7 @@ function choose(j){
     if(opt.length>1){update();return}
     j=0
   }
-  if(j!==pick){pick=j;preview=opt[j];elapsed=0;confirmSpot=null}
+  if(j!==pick){pick=j;preview=opt[j];elapsed=0;confirmSpot=null;tapReadyAt=performance.now()+TAP_DELAY}
   update()
 }
 function commit(m){
@@ -1379,7 +1381,7 @@ function stepPhase(now){
   }else begin(m)
 }
 function selectArrow(j){
-  if(preview&&pick===j){if(confirmSpot)commit(preview);return}
+  if(preview&&pick===j){if(performance.now()>=tapReadyAt)commit(preview);return}
   choose(j)
 }
 function stopSpot(){
@@ -1545,7 +1547,7 @@ function inputHint(){
   if(focusPiece>=0)return name(cur().p[idx].h)+' のコマを選択中。タップか Enter でコマを決めます。';
   if(homesFor&&!preview)return '相手を帰す巣を選んでください。顔の印に頭がきます。';
   if(hasSecond(preview))return '回り込んだら、もう１手！ しっぽを振るか、■ で終わるか選べます。';
-  if(preview&&elapsed>=SHOW_AT)return '「決定」か、同じ矢印をもう一度押してください。';
+  if(preview&&performance.now()>=tapReadyAt)return '「決定」か、同じ矢印をもう一度押してください。';
   if(homesFor)return '帰す巣は '+name(g.homes[preview.dest].h)+' の巣です。';
   if(keyboard&&idx>=0)return '矢印キーで手を選択　Enter で'+(preview?'決定':'プレビュー');
   return ''
@@ -1972,7 +1974,7 @@ function arrows(a,b){
     paths.push([pathFor(a,m),j,selected])
   });
   if(!homesFor)paths.sort((x,y)=>x[2]-y[2]).forEach(args=>drawArrow(...args));
-  if(cpu()||pick<0||(!phase&&elapsed<SHOW_AT))return;
+  if(cpu()||pick<0||(!phase&&performance.now()<tapReadyAt))return;
   const selected=paths.find(p=>p[2]);
   if(!selected)return;
   if(!confirmSpot)confirmSpot=placeConfirm(a,b||g.apply(a,opt[pick]),selected[0]);
@@ -2000,6 +2002,18 @@ function resultSign(word,fill,t){
   });z.restore()
 }
 let showingSwing=false;
+// Composite all sprite layers together so overlapping parts stay translucent.
+const ghostLayer=document.createElement('canvas');
+ghostLayer.width=canvas.width;ghostLayer.height=canvas.height;
+const ghostPen=ghostLayer.getContext('2d');
+ghostPen.imageSmoothingEnabled=false;
+function paintPreview(a,b,m){
+  const main=z;
+  ghostPen.clearRect(0,0,ghostLayer.width,ghostLayer.height);
+  z=ghostPen;
+  try{previewSequence(a,b,m,reversed()?180:0)}finally{z=main}
+  z.save();z.globalAlpha=.45;z.drawImage(ghostLayer,0,0);z.restore()
+}
 function paint(){
 markers=[];
 let a=anim?.a||cur(),m=anim?.m||preview,b=anim?.b||(m?g.apply(a,m):null),ghost=!anim&&preview;
@@ -2019,11 +2033,11 @@ a.p.forEach((p,i)=>{
 let moving=m&&(m.k==='return'?p.h!==b.p[i].h:[m.i,m.other,m.j].includes(i));
 if(moving)active.push(i);
 if(moving&&!ghost)return;
-z.globalAlpha=moving?.23:1;pose(p,i);z.globalAlpha=1;
+pose(p,i);
 });
 if(m){
-if(ghost){active.forEach(i=>frame(b.p[i],true,'#07584d'));z.globalAlpha=.68}
-if(anim)move(a,b,m,Math.min(1,anim.t));else previewSequence(a,b,m,reversed()?180:0);z.globalAlpha=1
+if(ghost){active.forEach(i=>frame(b.p[i],true,'#07584d'));paintPreview(a,b,m)}
+else move(a,b,m,Math.min(1,anim.t));
 }
 if(!anim&&(opt.length||forbidden.length))arrows(a,b);
 const stop=stopSpot();if(stop)drawStop(stop);
@@ -2053,7 +2067,7 @@ else if(anim&&(!watch||!paused||once)){
 let duration=({hit:680,jump:640,slide:450,return:420})[anim.m.k]||600;
 const before=anim.t;anim.t+=dt*(watch?+$('speed').value:1)/duration;sound.motion(anim.m.k,before,anim.t);if(anim.t>=1)advance();dirty=true
 }
-if(preview){let prev=elapsed;elapsed+=dt;if(prev<SHOW_AT&&elapsed>=SHOW_AT)update();dirty=true}
+if(preview){elapsed+=dt;if(!confirmSpot&&performance.now()>=tapReadyAt)update();dirty=true}
 if(end&&ending<3000){
   if(endTime===null)endTime=now;
   let prev=ending;ending=Math.max(0,Math.min(3000,now-endTime));
