@@ -47,7 +47,8 @@ body.opening{background:#102433}
 <div id="faces" hidden><button aria-label="キツネ"></button><button aria-label="たぬき"></button></div></div>
 <div id="menu"><button id="playGame">あそぶ</button><button id="seeGame">対戦を見る</button><button id="learn">遊び方</button></div>
 <div id="chooseSide" hidden>
-<div id="pickSide"><strong>どっちであそぶ？</strong><div class="row"><button id="foxSide">キツネ</button><button id="dogSide">たぬき</button></div><button id="sideBack">もどる</button></div>
+<div id="modePick" hidden><button id="soloPlay">一人で遊ぶ</button><button id="duoPlay">二人で遊ぶ</button><button id="modeBack">もどる</button></div>
+<div id="pickSide"><strong id="pickPrompt">どっちであそぶ？</strong><div class="row"><button id="foxSide">キツネ</button><button id="dogSide">たぬき</button></div><button id="sideBack">もどる</button></div>
 <div id="confirmSide" hidden><div class="row" id="roles"></div><strong id="question">これでいい？</strong>
 <div class="row"><button id="yesSide">はい</button><button id="noSide">いいえ</button></div></div>
 <div id="orderSide" hidden><strong>どっちが先に動く？</strong>
@@ -56,6 +57,11 @@ body.opening{background:#102433}
 </div>
 </section>
 <style>
+#logo{position:absolute;inset:0;border:none;background:transparent;border-radius:5px;padding:0}
+#logo:focus-visible{outline:3px solid #fff}
+#modePick button{width:100%;margin:0 auto 10px}
+#modePick #modeBack{margin-bottom:0}
+#modePick button:focus{background:#175b49;border-color:#ffe199}
 #portrait{position:relative}
 #faces button{position:absolute;top:56%;width:31%;height:36%;background:transparent;border:0;border-radius:0;padding:0;outline:none}
 #faces button:first-child{left:14.5%}#faces button:last-child{right:14.5%}
@@ -131,7 +137,7 @@ header nav{margin-left:auto}
  aside{gap:4px;padding-block:4px}
 }
 </style>
-<header><h1 aria-label="しっぽ戦"><i>し</i><i>っ</i><i>ぽ</i><i>戦</i></h1><nav><button id="help">遊び方</button><button id="settings">設定</button><button id="match" aria-haspopup="dialog">戦績</button></nav></header>
+<header><h1 aria-label="しっぽ戦"><button id="logo" aria-label="しっぽ戦　タイトルに戻る"></button><i>し</i><i>っ</i><i>ぽ</i><i>戦</i></h1><nav><button id="help">遊び方</button><button id="settings">設定</button><button id="match" aria-haspopup="dialog">戦績</button></nav></header>
 <main><div id="boardWrap"><canvas id="game" tabindex="0" width="512" height="532" aria-label="張り出しの盤"></canvas><button id="toTitle">タイトル<br>に戻る</button></div><aside>
 <div class="readout" aria-live="polite"><span id="status"></span><span id="hint"></span></div><div id="opts"></div>
 <div class="row" id="act"><button id="cancel">選び直す</button><button id="ok" class="go">この手で決定</button></div>
@@ -947,7 +953,7 @@ function homeArrows(a,path=homePath){
     drawArrow(path(m),j,selected)
   })
 }
-function victory(a,promotion=null){
+function victory(a,promotion=null,fixedRow=null){
   const side=end.winner;
   let k=Math.min(1,Math.floor(ending/100)/10);
   // Dim just the losing sprites. Keep board, masks, and winners at full brightness.
@@ -967,7 +973,7 @@ function victory(a,promotion=null){
     return v+(x>88&&x<424&&Math.abs(u-y)<55?(g.side(i)===side?500:70):0)
   },Math.abs(200-y));
   const rows=[200,136,392].sort((a,b)=>cost(a)-cost(b));
-  const banner=promotion?Math.min(rows[0],rows[1]):rows[0];
+  const banner=fixedRow??(promotion?Math.min(rows[0],rows[1]):rows[0]);
   if(promotion)promotion(Math.max(rows[0],rows[1]));
   at([256,banner],0,()=>{
     plate(158,27,'#2a1930');plate(155,24,'#ffdc81');plate(152,21,side?'#123865':'#862821');
@@ -1014,8 +1020,8 @@ function previewSequence(a,b,m,offset=0){
   if(swing.k==='hit'&&u>.7&&u<1)spark(...target,(u-.7)/.3);
   z.restore()
 }
-function rematch(promote=false){
-  at([256,328],0,()=>{
+function rematch(promote=false,y=328){
+  at([256,y],0,()=>{
     plate(94,30,'#261d26');plate(92,28,'#ffe8a7');
     plate(89,25,'#113631');
     at([0,-2],0,()=>{
@@ -1133,7 +1139,7 @@ const sound=(()=>{
     if(off)stop()
   }
   function unlock(ev){
-    if(document.body.classList.contains('opening')&&!(ev.type==='click'&&ev.target.closest('#goFirst,#goSecond,#seeGame')))return;
+    if(document.body.classList.contains('opening')&&!(ev.type==='click'&&ev.target.closest('#goFirst,#goSecond,#seeGame,.localPick #faces button,.localPick #foxSide,.localPick #dogSide')))return;
     try{
       if(!ctx){
         ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -1180,6 +1186,11 @@ const sound=(()=>{
       case 'nut':tune([988,1319,1568],.066);break;
       case 'win':tune([523,659,784,1047,784,1047],.115);break;
       case 'rank':tune([659,784,988,1319],.085);break;
+      case 'clear':
+        tune([392,523,659,784,1047,784,880,1047,1175,1319,1568],.115);
+        [523,659,784,1047].forEach((f,i)=>note(f,1.35,1.42+i*.085,'triangle',.16));
+        [1568,2093,2637].forEach((f,i)=>note(f,.52,2.16+i*.14,'sine',.075));
+        break;
       case 'loss':tune([494,440,330],.15);break;
       case 'draw':tune([523,392,523],.12);break
     }
@@ -1207,13 +1218,30 @@ const sound=(()=>{
 const $=id=>document.getElementById(id),canvas=$('game'),animal=['キツネ','たぬき'],color=['#a92d1a','#194b93'],team=['赤 キツネ','青 たぬき'],name=g.name;
 z=canvas.getContext('2d');z.imageSmoothingEnabled=false;
 let history=[],notes=[],idx=-1,opt=[],pick=-1,preview=null,stage=null,anim=null,end=null,watch=location.hash.includes('watch'),human=0,first=0,level=1,redLevel=2,blueLevel=3,paused=false,once=false,think=false,job=0,due=0,elapsed=0,worker;
-let lessonView=false;
-const reversed=()=>!lessonView&&!watch&&human===1;
+let lessonView=false,duo=false;
+const solo=()=>!watch&&!duo;
+const owner=()=>duo?cur().turn:human;
+const unlockKey='shipposen.forest.oni.v1';
+let oni=false,celebrate=false,firstUnlock=false;
+try{oni=localStorage.getItem(unlockKey)==='yes'}catch{}
+const availableLevels=()=>levels.slice(1,oni?5:4);
+function onResult(){
+  celebrate=solo()&&level===3&&end?.winner===human;
+  firstUnlock=celebrate&&!oni;
+  if(firstUnlock){
+    oni=true;
+    try{localStorage.setItem(unlockKey,'yes')}catch{}
+  }
+}
+const gameCleared=()=>solo()&&level===4&&end?.winner===human;
+const endDelay=()=>gameCleared()?6000:celebrate?4000:3000;
+const rematchY=()=>gameCleared()?482:328;
+const reversed=()=>!lessonView&&solo()&&human===1;
 const viewCell=h=>reversed()&&h>=0?48-h:h;
 const rawPoint=pt;
 pt=h=>rawPoint(viewCell(h));
 const facing=p=>p.d*90+(reversed()?180:0);
-const state=()=>history.at(-1),cur=()=>stage?.s||state(),cpu=()=>watch||cur().turn!==human,lock=()=>!!(phase||anim||end||cpu());
+const state=()=>history.at(-1),cur=()=>stage?.s||state(),cpu=()=>watch||(!duo&&cur().turn!==human),lock=()=>!!(phase||anim||end||cpu());
 const names={slide:'移動',swing:'しっぽ振り',hit:'しっぽ振り',pivot:'回り込み',jump:'仲間越え',turn:'追い回し',escape:'自力帰還',pass:'パス'};
 function label(m){return m.pair?'味方と追い回し':names[m.k]}
 function desc(m){return m.k==='pass'?'':m.k==='hit'?'命中 '+name(m.to)+' → '+(m.dest===6?'待機':name(g.homes[m.dest].h)):m.k==='escape'?name(m.to):((m.k==='swing'?'しっぽ ':'頭 ')+name(m.to))}
@@ -1226,19 +1254,20 @@ function options(s,i){
 function clear(){forbidden=[];resetInput();idx=-1;opt=[];pick=-1;preview=null}
 const practice=practiceSession();
 let opening=true,guidePending=true,guideStart=null,guideOn=false;
-const matchNumbers={play:1,watch:1};
-const matchMode=()=>watch?'watch':'play';
+const matchNumbers={play:1,watch:1,duo:1};
+const matchMode=()=>watch?'watch':duo?'duo':'play';
 const records=Array.from({length:5},()=>[0,0,0]);
 function includeResult(rows){
- if(!watch&&end)rows[level][end.winner<0?2:end.winner===human?0:1]++;
+ if(solo()&&end)rows[level][end.winner<0?2:end.winner===human?0:1]++;
 }
-function reset(rank=nextLevel(),observe=watch,manual=false,newHuman=human){
+function reset(rank=nextLevel(),observe=watch,manual=false,newHuman=human,local=duo){
  guidePending=true;guideStart=null;guideOn=false;
  sound.stop();includeResult(records);
  if(end)matchNumbers[matchMode()]++;
- practice.advance(level,watch,human,end,manual);
+ practice.advance(level,!solo(),human,end,manual);
+ duo=local;celebrate=firstUnlock=false;
  human=newHuman;
- level=rank;watch=observe;job++;worker?.terminate();worker=null;think=once=paused=false;stage=anim=end=null;history=[g.initial(first)];notes=[];clear();ending=0;endTime=end?performance.now():null;startTurn();due=performance.now()+450;$('modal').close();update()}
+ level=Math.min(rank,oni?4:3);watch=observe;job++;worker?.terminate();worker=null;think=once=paused=false;stage=anim=end=null;history=[g.initial(first)];notes=[];clear();ending=0;endTime=end?performance.now():null;startTurn();due=performance.now()+450;$('modal').close();update()}
 function dialog(title,body){
  $('audioPanel').hidden=title!=='設定';
  $('recordTabs').hidden=!title.startsWith('戦績');
@@ -1249,21 +1278,22 @@ function update(){dirty=true;$('cancel').classList.toggle('key-focus',keysCancel
  $('ok').innerHTML=hasSecond(preview)?'この手で決定<br><strong>２手目あり</strong>':'この手で決定';
 let s=cur(),c=s.turn,active=!lock();
 $('status').style.color=end?'#1a5046':color[c];
-$('status').textContent=end?(end.winner<0?'引き分け':team[end.winner]+'の勝ち！'):team[c]+(watch?'の番':cpu()?' ・ COM':' ・ あなたの番');
+$('status').textContent=end?(end.winner<0?'引き分け':team[end.winner]+'の勝ち！'):team[c]+(!solo()?'の番':cpu()?' ・ COM':' ・ あなたの番');
 $('recent').textContent=notes.length?'直前　'+notes.at(-1):'張り出し　／　'+team[first]+'先手　／　'+opponent();
 $('watch').hidden=!watch||!!end;$('pause').textContent=paused?'再開':'一時停止';$('step').disabled=!paused||once;
-$('undo').disabled=!!anim||!!phase||(!stage&&(!notes.length||(!watch&&!history.slice(0,-1).some(a=>a.turn===human))));
+$('undo').disabled=!!anim||!!phase||(!stage&&(!notes.length||(solo()&&!history.slice(0,-1).some(a=>a.turn===human))));
 $('hint').textContent=end?(end.winner<0?'同じ一連の動きが３回続きました。':'木の実の山を２つおさえました。'):anim?report(anim.a,anim.m):watch?(paused?'観戦を一時停止中':'COM同士の対局中'):cpu()?'COMが考えています…':stage?'続けてしっぽを振るか、しっぽの「■」を押して振らずに終了します。':idx<0?'動かすコマの頭かしっぽを選んでください。':!opt.length?'このコマは動けません。別の仲間を選んでください。':preview?(preview.k==='hit'?'相手を巣に飛ばします。':'半透明のコマで動きを確認中です。'):'矢印か手のボタンを選ぶと、動きを繰り返し表示します。';
 $('reset').textContent=nextLevel()>level?'次へ！':end?'もう一局':'最初から';
+$('reset').disabled=(celebrate||gameCleared())&&ending<endDelay();
 if(inputHint())$('hint').textContent=inputHint();
 $('opts').replaceChildren();
 if(active)opt.forEach((m,j)=>{if(!homesFor&&opt.findIndex(o=>sameArrow(o,m))!==j)return;let b=document.createElement('button');b.className=j===pick?'chosen':'';b.innerHTML='<b class=dir style="background:'+tint(m)+'">'+ (homesFor?'⌂':symbol(m))+'</b><span>'+(homesFor?name(g.homes[m.dest].h)+' の巣':label(m))+'<small>'+(homesFor?'ここへ帰す':m.k==='hit'&&m.choices.length>1?'命中 '+name(m.to)+'・巣を選ぶ':desc(m))+'</small></span>';b.onclick=()=>{keyboard=false;choose(j)};$('opts').append(b)});
 $('act').hidden=!active||idx<0||focusPiece>=0;$('cancel').textContent=stage&&!preview&&!homesFor?'振らずに終了':'戻る';$('ok').disabled=!preview;
 }
-const levels=['','やさしい','ふつう','強い','鬼'];
+const levels=['','やさしい','ふつう','つよい','鬼'];
 const styles=['','最大2手読み。気楽に遊べる相手です。','最大4手読み。回り込みからのしっぽ振り、追い回し、仲間越えを好みます。','4手読み。しっぽで山への道をふさぎ、相手を巣に帰して粘ります。','最大7手読み。先の展開を読んで勝ちを狙います。'];
-function nextLevel(){return !watch&&end?.winner===human?Math.min(4,level+1):level}
-function opponent(){return watch?'赤 '+levels[redLevel]+' ／ 青 '+levels[blueLevel]:'COM '+levels[level]}
+function nextLevel(){return solo()&&end?.winner===human?Math.min(oni?4:3,level+1):level}
+function opponent(){return duo?'二人で遊ぶ':watch?'赤 '+levels[redLevel]+' ／ 青 '+levels[blueLevel]:'COM '+levels[level]}
 const badges=levels.map((label,i)=>{
   if(!i)return null;
   const tile=document.createElement('canvas');tile.width=80;tile.height=56;
@@ -1411,14 +1441,14 @@ function pointer(ev){
 canvas.onpointermove=ev=>{
   if(ev.pointerType!=='mouse'||lock()||focusPiece<0||stage)return;
   let {i,nearest,best}=pointer(ev);
-  if(i>=0&&i!==idx&&g.side(i)===human&&(!nearest||best>14)){
+  if(i>=0&&i!==idx&&g.side(i)===owner()&&(!nearest||best>14)){
     keyboard=false;setPiece(i,true);update()
   }
 }
 canvas.onclick=ev=>{
-  if(end&&ending>=3000){
+  if(end&&ending>=endDelay()){
     const r=canvas.getBoundingClientRect();
-    if(Math.abs((ev.clientX-r.left)*512/r.width-256)<=96&&Math.abs((ev.clientY-r.top)*532/r.height-328)<=32)reset();
+    if(Math.abs((ev.clientX-r.left)*512/r.width-256)<=96&&Math.abs((ev.clientY-r.top)*532/r.height-rematchY())<=32)reset();
     return
   }
   if(lock())return;
@@ -1432,10 +1462,10 @@ canvas.onclick=ev=>{
     const j=opt.findIndex(o=>g.base[h]===o.dest);
     if(j>=0)return selectArrow(j);
     if(nearest&&nearest.j>=0)return selectArrow(nearest.j);
-    if(i>=0&&g.side(i)===human)return back();
+    if(i>=0&&g.side(i)===owner())return back();
     return
   }
-  if(i>=0&&g.side(i)===human&&(!nearest||best>12)){
+  if(i>=0&&g.side(i)===owner()&&(!nearest||best>12)){
     if(stage)return back();
     if(focusPiece>=0){sound.play('select');setPiece(i,false);update()}
     else if(i!==idx){sound.play('select');setPiece(i,true);update()}
@@ -1501,11 +1531,11 @@ function keySelect(key){
 document.addEventListener('keydown',ev=>{
   if(opening){
     if(!$('modal').open&&!$('chooseSide').hidden){
-      const ordering=!$('orderSide').hidden,confirming=!$('confirmSide').hidden;
-      if(ev.key==='Escape'){ev.preventDefault();$(ordering?'orderBack':confirming?'noSide':'sideBack').click()}
+      const modes=!$('modePick').hidden,ordering=!$('orderSide').hidden,confirming=!$('confirmSide').hidden;
+      if(ev.key==='Escape'){ev.preventDefault();$(modes?'modeBack':ordering?'orderBack':confirming?'noSide':'sideBack').click()}
       if(ev.key.startsWith('Arrow')){
         ev.preventDefault();
-        const ids=ordering?['goFirst','goSecond','orderBack']:confirming?['yesSide','noSide']:['foxSide','dogSide','sideBack'];
+        const ids=modes?['soloPlay','duoPlay','modeBack']:ordering?['goFirst','goSecond','orderBack']:confirming?['yesSide','noSide']:['foxSide','dogSide','sideBack'];
         const i=Math.max(0,ids.indexOf(document.activeElement.id));
         const dir=['ArrowLeft','ArrowUp'].includes(ev.key)?-1:1;
         $(ids[(i+dir+ids.length)%ids.length]).focus()
@@ -1521,8 +1551,8 @@ document.addEventListener('keydown',ev=>{
   }
   if(ev.target.closest('.audioRow')||$('modal').open||ev.altKey||ev.metaKey||ev.ctrlKey||ev.isComposing)return;
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape'].includes(ev.key))return;
-  if(ev.target.tagName==='SELECT'||ev.target.matches('button:focus-visible')&&ev.key==='Enter'&&!keyboard)return;
-  if(end&&ending>=3000&&ev.key==='Enter'&&!ev.repeat&&ev.target.tagName!=='BUTTON'){
+  if(ev.target.tagName==='SELECT'||ev.target.matches('button:focus-visible')&&ev.key==='Enter'&&(!keyboard||ev.target.id==='logo'))return;
+  if(end&&ending>=endDelay()&&ev.key==='Enter'&&!ev.repeat&&ev.target.tagName!=='BUTTON'){
     ev.preventDefault();reset();return
   }
   if(watch||lock())return;
@@ -1569,8 +1599,8 @@ if(!back){let final=g.next(state(),root);if(final.p.some((p,i)=>p.h>=0&&b.p[i].h
 finish(root)
 }
 function finish(m){
-if(!watch&&state().turn===human)guidePending=false;
-let a=state(),b=g.next(a,m);notes.push(team[a.turn]+'　'+report(a,m));history.push(b);stage=anim=null;clear();end=g.end(b,history);ending=0;endTime=end?performance.now():null;startTurn();once=false;due=performance.now()+(watch?90/+$('speed').value:240);update()
+if(!cpu())guidePending=false;
+let a=state(),b=g.next(a,m);notes.push(team[a.turn]+'　'+report(a,m));history.push(b);stage=anim=null;clear();end=g.end(b,history);onResult();ending=0;endTime=end?performance.now():null;startTurn();once=false;due=performance.now()+(watch?90/+$('speed').value:240);update()
 }
 function computer(){
 const token=++job;think=true;
@@ -1591,7 +1621,7 @@ if(cpu())computer()
 }
 $('pause').onclick=()=>{paused=!paused;once=false;update()};
 $('step').onclick=()=>{once=true;due=0;update()};
-$('undo').onclick=()=>{sound.stop();job++;think=false;worker?.terminate();worker=null;clear();if(stage)stage=null;else{do{history.pop();notes.pop()}while(!watch&&history.length>1&&state().turn!==human)}end=null;ending=0;endTime=end?performance.now():null;startTurn();paused=watch;once=false;update()};
+$('undo').onclick=()=>{sound.stop();job++;think=false;worker?.terminate();worker=null;clear();if(stage)stage=null;else{do{history.pop();notes.pop()}while(solo()&&history.length>1&&state().turn!==human)}end=null;celebrate=firstUnlock=false;ending=0;endTime=end?performance.now():null;startTurn();paused=watch;once=false;update()};
 $('close').onclick=()=>$('modal').close();
 function recordView(tab,html){
  dialog('戦績　／　第'+matchNumbers[matchMode()]+'試合',html);
@@ -1606,8 +1636,8 @@ function showScores(){
  const total=[0,1,2].map(i=>rows.reduce((sum,row)=>sum+row[i],0));
  const row=(name,counts)=>'<tr><th scope="row">'+name+'</th>'+counts.map(n=>'<td>'+n+'</td>').join('')+'</tr>';
  recordView('scores','<table id="results"><thead><tr><th>COMの強さ</th><th>勝ち</th><th>負け</th><th>引き分け</th></tr></thead><tbody>'+
-   levels.slice(1).map((name,i)=>row(name,rows[i+1])).join('')+
-   '</tbody><tfoot>'+row('合計',total)+'</tfoot></table><p class="recordNote">COM対戦で決着した試合と引き分けを集計します。観戦は含みません。ページを再読み込みすると戦績はリセットされます。</p>')
+   availableLevels().map((name,i)=>row(name,rows[i+1])).join('')+
+   '</tbody><tfoot>'+row('合計',total)+'</tfoot></table><p class="recordNote">COM対戦で決着した試合と引き分けを集計します。二人対戦と観戦は含みません。ページを再読み込みすると戦績はリセットされます。</p>')
 };
 $('history').onclick=()=>recordView('history',notes.map((n,i)=>'<p>'+(i+1)+'　'+n+'</p>').join('')||'これから対局です。');
 $('help').onclick=()=>{
@@ -1758,23 +1788,23 @@ function showLesson(kind,after,title){
 $('reset').onclick=()=>reset();
 $('settings').onclick=()=>{
 let opts=(id,title,list,k)=>'<label>'+title+'<select id="'+id+'">'+list.map((a,j)=>'<option value="'+j+'" '+(j===k?'selected':'')+'>'+a+'</option>').join('')+'</select></label>';
-const choice=(id,title,lv)=>'<div id="'+id+'Box">'+opts(id,title,levels.slice(1),lv-1)+'<small class="trait" id="'+id+'Tip"></small></div>';
-dialog('設定',opts('kind','遊び方',['あそぶ','対戦を見る'],+watch)+'<div id="humanBox">'+opts('side','あなたのコマ',team,human)+'</div>'+opts('first','先手',team,first)+choice('level','対戦するCOM',nextLevel())+choice('red','赤のキツネ',redLevel)+choice('blue','青のたぬき',blueLevel)+'<button class="go" id="start">この設定で最初から</button>');
+const choice=(id,title,lv)=>'<div id="'+id+'Box">'+opts(id,title,availableLevels(),lv-1)+'<small class="trait" id="'+id+'Tip"></small></div>';
+dialog('設定',opts('kind','遊び方',['一人で遊ぶ','対戦を見る','二人で遊ぶ'],duo?2:+watch)+'<div id="humanBox">'+opts('side','あなたのコマ',team,human)+'</div>'+opts('first','先手',team,first)+choice('level','対戦するCOM',nextLevel())+choice('red','赤のキツネ',redLevel)+choice('blue','青のたぬき',blueLevel)+'<button class="go" id="start">この設定で最初から</button>');
 function showTraits(){
- const both=!!+$('kind').value;
- $('humanBox').hidden=both;
+ const both=+$('kind').value===1,local=+$('kind').value===2;
+ $('humanBox').hidden=both||local;
  for(const id of ['level','red','blue']){
-  $(id+'Box').hidden=(id==='level')===both;
+  $(id+'Box').hidden=local||(id==='level')===both;
   $(id+'Tip').textContent=styles[1+ +$(id).value];
  }
 }
 for(const id of ['kind','level','red','blue'])$(id).onchange=showTraits;
 showTraits();
 $('start').onclick=()=>{
- const observe=!!+$('kind').value,rank=observe?nextLevel():1+ +$('level').value;
+ const observe=+$('kind').value===1,local=+$('kind').value===2,rank=observe||local?nextLevel():1+ +$('level').value;
  const side=+$('side').value;
  first=+$('first').value;redLevel=1+ +$('red').value;blueLevel=1+ +$('blue').value;
- reset(rank,observe,!observe,observe?human:side)
+ reset(rank,observe,!observe&&!local,observe||local?human:side,local)
 }
 };
 
@@ -2018,9 +2048,23 @@ function paint(){
 markers=[];
 let a=anim?.a||cur(),m=anim?.m||preview,b=anim?.b||(m?g.apply(a,m):null),ghost=!anim&&preview;
 showingSwing=!!(ghost&&m.k==='pivot'&&elapsed%1940>=SHOW_AT&&g.followUp(a,m).length);
-z.drawImage(reversed()?reverseBoard:board,0,0);trays(m?.k==='return'?b:a,true,end?.winner===-1,reversed());if(!watch)rankBadge(level);
+z.drawImage(reversed()?reverseBoard:board,0,0);trays(m?.k==='return'?b:a,true,end?.winner===-1,reversed());
+if(solo())rankBadge(level);
+if(duo&&!end)turnBadge(a.turn);
 for(let h of g.nests){let i=a.p.findIndex(p=>p.h===h);if(i>=0){z.strokeStyle=color[g.side(i)];z.lineWidth=4;z.beginPath();z.arc(...pt(h),29,0,7);z.stroke()}}
-if(end&&end.winner>=0){const up=nextLevel()>level;victory(a,up?revealRank:null);if(ending>=3000)rematch(up);return}
+if(end&&end.winner>=0){
+  if(gameCleared()&&ending>=1000){
+    finale(end.winner,ending-1000);
+    if(ending>=endDelay())rematch(false,rematchY());
+    return
+  }
+  if(celebrate&&ending>=1000){
+    if(ending<endDelay())harvest(end.winner,ending-1000);
+    else{victory(a,null,136);oniNotice();rematch(true)}
+    return
+  }
+  const up=nextLevel()>level;victory(a,up?revealRank:null);if(ending>=3000)rematch(up);return
+}
 if(end?.winner===-1){
   a.p.forEach((p,i)=>pose(p,i,0));
   resultSign(drawWords,'#443569',(ending-380)/240);
@@ -2068,12 +2112,15 @@ let duration=({hit:680,jump:640,slide:450,return:420})[anim.m.k]||600;
 const before=anim.t;anim.t+=dt*(watch?+$('speed').value:1)/duration;sound.motion(anim.m.k,before,anim.t);if(anim.t>=1)advance();dirty=true
 }
 if(preview){elapsed+=dt;if(!confirmSpot&&performance.now()>=tapReadyAt)update();dirty=true}
-if(end&&ending<3000){
+if(end&&ending<endDelay()){
   if(endTime===null)endTime=now;
-  let prev=ending;ending=Math.max(0,Math.min(3000,now-endTime));
-  if(prev<380&&ending>=380)sound.play(end.winner<0?'draw':watch||end.winner===human?'win':'loss');
-  if(prev<1350&&ending>=1350&&nextLevel()>level)sound.play('rank');
-  if(prev<=1000||(nextLevel()>level&&prev<2300)||ending===3000)dirty=true
+  let prev=ending;ending=Math.max(0,Math.min(endDelay(),now-endTime));
+  if(prev<380&&ending>=380)sound.play(end.winner<0?'draw':!solo()||end.winner===human?'win':'loss');
+  const announce=celebrate?endDelay():1350;
+  if(prev<announce&&ending>=announce&&nextLevel()>level)sound.play('rank');
+  if(gameCleared()&&prev<1100&&ending>=1100)sound.play('clear');
+  if((celebrate||gameCleared())&&ending===endDelay())update();
+  if(celebrate||gameCleared()||prev<=1000||(nextLevel()>level&&prev<2300)||ending===endDelay())dirty=true
 }
 runner()
 }
@@ -2109,6 +2156,13 @@ function drawTitle(){
     const d=c?-1:1;
     at([180-d*72,208],0,()=>critter(c,[0,0],[-d*36,-34],-d*8,-d*48,d,1),1.65)
   }
+  for(const j of [-1,1,0])at([180+j*18,j?237:217],j*24,drawAcorn);
+  for(const [x,y] of [[26,70],[334,30],[175,175],[202,192],[57,121],[304,111]]){
+    rect(x-5,y-1,11,3,'#ffda68');rect(x-1,y-6,3,13,'#fff7b8')
+  }
+  z=main
+}
+function drawAcorn(){
   const acorn=[
     '       ##   #####',
     '      #b# ##llgg#',
@@ -2130,17 +2184,142 @@ function drawTitle(){
     '    ##odd##',
     '      ###'
   ],colors={'#':'#351628',b:'#975027',d:'#64211b',h:'#e59146',o:'#c14615',a:'#ff861d',y:'#ffcf48',w:'#fffbbe',l:'#c5e054',g:'#599134'};
-  for(const j of [-1,1,0])at([180+j*18,j?237:217],j*24,()=>{
-    acorn.forEach((row,y)=>[...row].forEach((c,x)=>{if(colors[c])rect(2*x-15,2*y-19,2,2,colors[c])}))
-  });
-  for(const [x,y] of [[26,70],[334,30],[175,175],[202,192],[57,121],[304,111]]){
-    rect(x-5,y-1,11,3,'#ffda68');rect(x-1,y-6,3,13,'#fff7b8')
+  acorn.forEach((row,y)=>[...row].forEach((c,x)=>{if(colors[c])rect(2*x-15,2*y-19,2,2,colors[c])}))
+}
+function turnBadge(c){
+  at([45,37],0,()=>{
+    plate(40,28,'#24162a');plate(38,26,'#ffdb86');plate(36,24,c?'#193f76':'#92301d');
+    text(animal[c],0,-9,18,'#ffefc2');text('の番',0,11,16,'#ffffff')
+  })
+}
+const oniWords=['鬼モードが出現した！','次の相手は「鬼」！','木の実がいっぱい！'].map(pixelWords);
+function oniNotice(){
+  rect(0,0,512,532,'#140a2255');
+  at([256,243],0,()=>{
+    plate(231,45,'#211125');plate(228,42,'#ffdd80');plate(224,38,'#852329');
+    const word=oniWords[firstUnlock?0:1];
+    z.drawImage(word,-word.width,-16,word.width*2,32);
+    for(const d of [-1,1]){rect(d*203-9,-2,18,4,'#ffdf65');rect(d*203-2,-10,4,20,'#fff7a7')}
+  })
+}
+const bounty=document.createElement('canvas');
+bounty.width=512;bounty.height=220;
+function makeBounty(){
+  const main=z;z=bounty.getContext('2d');z.imageSmoothingEnabled=false;
+  oval(256,172,233,41,'#211022aa');
+  for(let row=0;row<5;row++){
+    for(let j=-row;j<=row;j++){
+      const x=256+j*49,y=42+row*30+Math.sin(j*11+row)*6;
+      at([x,y],Math.sin(row*41+j*5)*45,drawAcorn,1.7)
+    }
   }
   z=main
 }
+makeBounty();
+function harvest(c,ms){
+  const t=Math.floor(ms/83)/12;
+  z.drawImage(bg,-200,0,910,532);rect(0,0,512,532,'#13182c60');
+  for(let i=0;i<18;i++)at([256,272],i*20+t*5,()=>{
+    z.fillStyle='#ffdc641e';z.beginPath();z.moveTo(0,0);z.lineTo(-45,-390);z.lineTo(45,-390);z.fill()
+  });
+  at([256,61],0,()=>{
+    plate(193,34,'#261429');plate(190,31,'#ffda70');plate(186,27,c?'#194078':'#963123');
+    z.drawImage(oniWords[2],-162,-16,324,32)
+  });
+  const bounce=Math.abs(S(t*PI*1.6));
+  at([256,229-14*bounce],3*S(6*t),()=>cheer(c,t,bounce),3.75);
+  z.drawImage(bounty,0,305);
+  for(let j=0;j<22;j++){
+    const x=18+(j*113)%472,y=105+(j*53)%376;
+    if(Math.abs(x-256)<103&&y<321)continue;
+    const n=2+Math.round(4*(1+S(j*13+t*6)));
+    rect(x-n,y-2,n*2,4,'#ffd249');rect(x-2,y-n,4,n*2,'#fffba1')
+  }
+}
+function cheer(c,t,bounce,tail=1){
+    const k=mats[c];
+    if(tail)at([tail*33,-3],tail*(59+7*S(t*6)),()=>z.drawImage(k.tail,-32,-32),1.12);
+    oval(0,20,25,26,c?'#363483':'#b8311b');oval(0,22,19,22,'#ffe8b1');
+    z.drawImage(k.H[4],-32,-96)
+    for(const d of [-1,1]){
+      const paw=[d*(32+bounce*3),16-bounce*10];
+      ln([d*18,27],paw,'#35142c',12);
+      ln([d*18,27],paw,c?'#524b9a':'#b83719',9);
+      at(paw,d*(17+7*bounce),()=>{
+        const skin=c?'#6965bf':'#ef6c28';
+        oval(0,0,8,8,'#381731');oval(0,0,7,7,skin);
+        oval(0,2,4,3,'#522036');oval(0,2,3,2,'#ffb58b');
+        for(let j=-1;j<=1;j++){
+          const y=-5+Math.abs(j)*2;
+          oval(j*4,y,2,2,'#42192b');rect(j*4-1,y-1,2,2,'#ffcf99')
+        }
+      })
+    }
+}
+const clearTitle=pixelWords('ゲームクリア！');
+const clearNames=animal.map(n=>pixelWords(n+'の大勝利！'));
+function crown(c){
+  for(const d of [-1,1]){
+    at([d*11,-3],d*55,()=>{
+      rect(-3,-6,6,11,'#173929');rect(-2,-5,4,9,'#639420');rect(-1,-4,2,6,'#deee6d')
+    });
+    rect(d*9-2,-9,4,9,'#68321b');rect(d*9-1,-8,2,7,'#ffde54')
+  }
+  rect(-12,-4,24,7,'#532032');rect(-11,-3,22,5,'#ec8d18');
+  rect(-11,-3,22,2,'#fff899');rect(-10,1,20,1,'#ffdd45');
+  for(const d of [-1,1])rect(d*7-1,-1,2,2,c?'#2541c2':'#a40f20');
+  at([0,-8],0,drawAcorn,.36)
+}
+function finale(c,ms){
+  const t=Math.floor(ms*.016)/16;
+  z.drawImage(bg,-160,0,862,532);rect(0,0,512,532,'#140e39a8');
+  const glow=z.createRadialGradient(256,308,22,256,308,300);
+  glow.addColorStop(0,'#ffdf73');glow.addColorStop(1,'#de6b2700');
+  rect(0,0,512,532,glow);
+  const gold=['#ffdd54','#fff8ac','#ff9967','#85ffdb','#f5a0ff'];
+  for(let j=0;j<9;j++){
+    const u=t-j*.51;if(u<0||u>1.35)continue;
+    const x=j%2?416-j*6:65+j*8,y=142+j%3*24;
+    z.save();z.globalAlpha=Math.min(1,(1.35-u)*2);
+    for(let i=0;i<20;i++){
+      const a=i*PI/10,r=(1-Math.exp(-2.8*u))*(i%2?62:96);
+      for(let n=0;n<3;n++){
+        const f=r*(1-n*.09);
+        rect(Math.round(x+C(a)*f),Math.round(y+S(a)*f+28*u*u),5-n,5-n,n?gold[j%5]:'#fff6be')
+      }
+    }
+    z.restore()
+  }
+  for(let j=0;j<56;j++){
+    const x=(j*137+12*S(j+t*4))%512,y=(j*71+t*(60+j%7*11))%532;
+    at([x,y],j*24+t*165,()=>rect(-2,-4,4,8,gold[j%5]))
+  }
+  const settle=e(t,4,5);
+  for(const d of [0,-1,1]){
+    const b=Math.abs(S((t+d*.19)*PI*1.55))*(1-settle);
+    const y=(d?318:246)-b*(d?25:18)+190*(1-e(t,0,.45+Math.abs(d)*.28));
+    at([256+d*154,y],-d*9+3*S(6*t+d)*(1-settle),()=>{
+      cheer(c,t,b,d);
+      at([0,-14-22*(1-e(t,.32,.94))],0,()=>crown(c))
+    },d?1.97:2.82)
+  }
+  for(const d of [-1,1,0])z.drawImage(bounty,d?256+d*158-106:108,d?347:304,d?212:296,d?96:130);
+  at([256,60],0,()=>{
+    plate(218,43,'#321124');plate(215,40,'#ffc747');plate(211,36,'#81233c');
+    plate(205,32,'#a42935');z.drawImage(clearTitle,-189,-24,378,48)
+  },.72+.28*e(t,0,.45));
+  at([256,408],0,()=>{
+    plate(165,25,'#35162c');plate(162,22,'#ffda66');plate(158,19,c?'#21467b':'#8e2821');
+    z.drawImage(clearNames[c],-126,-16,252,32)
+  });
+  for(const [x,y] of [[37,49],[470,81],[74,388],[431,419],[206,134],[310,149]]){
+    const n=9+4*S(t*7+x);
+    rect(x-n,y-2,n*2,4,'#fff08c');rect(x-2,y-n,4,n*2,'#fffad7')
+  }
+}
 function enterGame(observe){
   opening=false;document.body.classList.remove('opening');
-  if(observe!==watch)reset(nextLevel(),observe);
+  if(observe!==watch)reset(nextLevel(),observe,false,human,false);
   else if(!notes.length&&!phase&&!anim)due=performance.now()+450;
   if(phase)phase.shownAt=performance.now();
   canvas.focus({preventScroll:true});dirty=true
@@ -2155,18 +2334,36 @@ function orderPanel(show){
   $('orderSide').hidden=!show;
   faces.forEach(face=>face.disabled=show)
 }
-function pickSide(i){
+let choosingDuo=false;
+function modePick(){
+  $('opening').classList.remove('localPick');
+  $('menu').hidden=$('faces').hidden=$('pickSide').hidden=$('confirmSide').hidden=$('orderSide').hidden=true;
+  $('chooseSide').hidden=$('modePick').hidden=false;
+  $(duo?'duoPlay':'soloPlay').focus({preventScroll:true})
+}
+function pickSide(i,local=false){
+  choosingDuo=local;
+  $('opening').classList.toggle('localPick',local);
+  $('modePick').hidden=true;
+  $('pickPrompt').textContent=local?'先手はどっち？':'どっちであそぶ？';
+  pixelLabel($('pickPrompt'));
   orderPanel(false);
   $('menu').hidden=true;$('chooseSide').hidden=false;$('faces').hidden=false;
   $('pickSide').hidden=false;$('confirmSide').hidden=true;
   highlightSide(i);sideButtons[i].focus({preventScroll:true})
 }
 function confirmSide(i){
+  if(choosingDuo){
+    const restart=!duo||first!==i||end;
+    first=i;hideSides();
+    if(restart)reset(nextLevel(),false,false,human,true);
+    enterGame(false);return
+  }
   orderPanel(false);
   highlightSide(i);
   $('pickSide').hidden=true;$('confirmSide').hidden=false;
   $('roles').innerHTML=[i,1-i].map((c,j)=>'<b class="'+(c?'dog':'fox')+'"><small>'+(j?'COM':'あなた')+'</small><span>'+animal[c]+'</span></b>').join('');
-  const restart=!watch&&!end&&i!==human&&(notes.length||anim||phase||stage);
+  const restart=solo()&&!end&&i!==human&&(notes.length||anim||phase||stage);
   $('question').textContent=restart?'コマを変えて最初からあそぶ？':'これでいい？';
   document.querySelectorAll('#roles small,#roles span,#question').forEach(pixelLabel);
   $('yesSide').focus({preventScroll:true})
@@ -2180,28 +2377,32 @@ for(const [i,btn] of sideButtons.entries()){
   }
 }
 function hideSides(){
+  $('opening').classList.remove('localPick');
   $('chooseSide').hidden=$('faces').hidden=true;$('menu').hidden=false
 }
-$('playGame').onclick=()=>pickSide(human);
+$('playGame').onclick=modePick;
+$('soloPlay').onclick=()=>pickSide(human);
+$('duoPlay').onclick=()=>pickSide(duo?first:0,true);
+$('sideBack').onclick=modePick;
 $('noSide').onclick=()=>pickSide(chosenSide);
-$('sideBack').onclick=()=>{hideSides();$('playGame').focus({preventScroll:true})};
+$('modeBack').onclick=()=>{hideSides();$('playGame').focus({preventScroll:true})};
 $('yesSide').onclick=()=>{
   $('confirmSide').hidden=true;orderPanel(true);
   $('goFirst').focus({preventScroll:true})
 };
 $('orderBack').onclick=()=>confirmSide(chosenSide);
 function startSide(start){
-  const restart=watch||chosenSide!==human||end||first!==start;
+  const restart=!solo()||chosenSide!==human||end||first!==start;
   first=start;
   hideSides();
-  if(restart)reset(nextLevel(),false,false,chosenSide);
+  if(restart)reset(nextLevel(),false,false,chosenSide,false);
   enterGame(false)
 }
 $('goFirst').onclick=()=>startSide(chosenSide);
 $('goSecond').onclick=()=>startSide(1-chosenSide);
 $('seeGame').onclick=()=>{if(!watch)first=0;enterGame(true)};
 $('learn').onclick=()=>$('help').click();
-$('toTitle').onclick=()=>{
+$('logo').onclick=$('toTitle').onclick=()=>{
   sound.pauseTitle();
   opening=true;document.body.classList.add('opening');
   $(watch?'seeGame':'playGame').focus()
@@ -2221,7 +2422,7 @@ function pixelLabel(item){
   tile.textContent=label;
   item.replaceChildren(tile);
 }
-document.querySelectorAll('#chooseSide strong,#pickSide button,#confirmSide button,#orderSide span,#orderSide small,#orderBack').forEach(pixelLabel);
+document.querySelectorAll('#modePick button,#chooseSide strong,#pickSide button,#confirmSide button,#orderSide span,#orderSide small,#orderBack').forEach(pixelLabel);
 for(const item of $('menu').children){
   pixelLabel(item);
   item.onpointerenter=ev=>{if(ev.pointerType==='mouse')item.focus({preventScroll:true})}
