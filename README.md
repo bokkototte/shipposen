@@ -6,6 +6,10 @@
 
 しっぽを振って相手を追い払い、
 仲間と協力して木の実を手に入れよう。
+<p align="center"> 
+  <img width="42%" alt="title" src="https://github.com/user-attachments/assets/02bc506e-39c7-4ed6-8a92-adb100b2c982" />
+  <img width="42%" alt="game" src="https://github.com/user-attachments/assets/878d32f2-feed-4d82-9408-bb5610f8b836" />
+</p>
 
 ## 🎮 ゲームで遊ぶ
 
